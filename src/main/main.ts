@@ -193,31 +193,49 @@ const openSettings = () => {
 const toggle = () => {
   log('hotkey:pressed', winState())
   if (!win) return
-  if (win.isVisible()) {
-    hideWin('toggle')
-  } else {
-    const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    win.webContents.send('window:reset')
-    anchor = {
-      x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
-      y: Math.round(workArea.y + workArea.height * 0.3),
-    }
-    win.setBounds({ ...anchor, width: WIDTH, height: 60 })
-    // After sleep the panel can get pinned to one desktop while still reporting "all Spaces"; re-setting
-    // it to the same value is a no-op, so turn it off and back on before every open.
-    win.setVisibleOnAllWorkspaces(false)
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    win.setAlwaysOnTop(true, 'pop-up-menu')
-    win.show()
-    win.setBounds({ ...anchor, width: WIDTH, height: 60 })
-    win.focus()
-    log('toggle:shown', { anchor, ...winState() })
-    // macOS may still be moving Spaces; see where the panel actually ended up a moment later.
-    setTimeout(() => {
-      const state = winState()
-      onScreen((actual) => log('toggle:shown+250ms', { ...state, windowServer: actual }))
-    }, 250)
+  if (win.isVisible()) hideWin('toggle')
+  else showWin()
+}
+
+// After sleep macOS sometimes leaves the panel off screen while Electron reports it visible and focused.
+// Nothing on the existing window clears that, so throw it away and open a fresh one.
+const recreateAndShow = () => {
+  const old = win
+  createWindow()
+  old?.destroy()
+  win?.once('ready-to-show', () => showWin(false))
+}
+
+const showWin = (canRecover = true) => {
+  if (!win) return
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  win.webContents.send('window:reset')
+  anchor = {
+    x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
+    y: Math.round(workArea.y + workArea.height * 0.3),
   }
+  win.setBounds({ ...anchor, width: WIDTH, height: 60 })
+  // After sleep the panel can get pinned to one desktop while still reporting "all Spaces"; re-setting
+  // it to the same value is a no-op, so turn it off and back on before every open.
+  win.setVisibleOnAllWorkspaces(false)
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  win.setAlwaysOnTop(true, 'pop-up-menu')
+  win.show()
+  win.setBounds({ ...anchor, width: WIDTH, height: 60 })
+  win.focus()
+  log('toggle:shown', { anchor, ...winState() })
+  // macOS may still be moving Spaces; see where the panel actually ended up a moment later.
+  setTimeout(() => {
+    const state = winState()
+    onScreen((actual) => {
+      log('toggle:shown+250ms', { ...state, windowServer: actual })
+      const offScreen = (actual as { onscreen?: boolean } | null)?.onscreen === false
+      if (offScreen && canRecover && win?.isVisible()) {
+        log('recover:recreate')
+        recreateAndShow()
+      }
+    })
+  }, 250)
 }
 
 const TODO_TODAY_URL = 'https://travisbumgarner.dev/marketing/todo'
