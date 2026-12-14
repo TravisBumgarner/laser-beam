@@ -1,6 +1,15 @@
 // Newest first. Add an entry with every version bump; the app shows the current version's notes once after updating.
 export const RELEASE_NOTES: { version: string; notes: string[] }[] = [
   {
+    version: '0.6.0',
+    notes: [
+      'Paste images into "> ai" with ⌘V. Click a thumbnail to remove it before sending.',
+      'Commands and the apps they share a name with (like Todo Today) now show as separate rows.',
+      'Commands have their own icons, so every row lines up.',
+      'Drag scripts in Settings → Scripts to reorder them.',
+    ],
+  },
+  {
     version: '0.5.2',
     notes: ['Laser Beam now recovers when it opens but stays invisible after waking from sleep.'],
   },

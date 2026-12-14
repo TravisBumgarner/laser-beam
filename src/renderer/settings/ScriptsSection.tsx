@@ -20,6 +20,9 @@ const ScriptsSection = () => {
   const [run, setRun] = useState<Run | null>(null)
   const [error, setError] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
+  // Drag-to-reorder: which script is being dragged, and the gap it would drop into (0 = above the first).
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropAt, setDropAt] = useState<number | null>(null)
 
   useEffect(() => {
     window.api.listScripts().then((list) => {
@@ -71,6 +74,21 @@ const ScriptsSection = () => {
     setScripts(list)
     setDraft(list[0] ?? EMPTY)
     setRun(null)
+  }
+
+  const drop = async () => {
+    const from = scripts.findIndex((s) => s.id === dragId)
+    if (from === -1 || dropAt === null) return
+    const ids = scripts.map((s) => s.id)
+    ids.splice(from, 1)
+    ids.splice(dropAt > from ? dropAt - 1 : dropAt, 0, scripts[from].id)
+    setScripts(ids.map((id) => scripts.find((s) => s.id === id) as SavedScript))
+    setScripts(await window.api.reorderScripts(ids))
+  }
+
+  const endDrag = () => {
+    setDragId(null)
+    setDropAt(null)
   }
 
   const setParam = (i: number, patch: Partial<ScriptParam>) =>
@@ -130,8 +148,34 @@ const ScriptsSection = () => {
           </button>
         </div>
         <ul className="script-list">
-          {scripts.map((s) => (
-            <li key={s.id}>
+          {scripts.map((s, i) => (
+            <li
+              key={s.id}
+              draggable
+              title="Drag to reorder"
+              className={[
+                s.id === dragId && 'dragging',
+                dragId && dropAt === i && 'drop-above',
+                dragId && dropAt === i + 1 && i === scripts.length - 1 && 'drop-below',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              onDragStart={(e) => {
+                e.dataTransfer.effectAllowed = 'move'
+                setDragId(s.id)
+              }}
+              onDragOver={(e) => {
+                if (!dragId) return
+                e.preventDefault()
+                const box = e.currentTarget.getBoundingClientRect()
+                setDropAt(e.clientY < box.top + box.height / 2 ? i : i + 1)
+              }}
+              onDrop={(e) => {
+                e.preventDefault()
+                drop().finally(endDrag)
+              }}
+              onDragEnd={endDrag}
+            >
               <button
                 type="button"
                 className={s.id === draft.id ? 'script-item active' : 'script-item'}

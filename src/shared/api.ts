@@ -1,4 +1,5 @@
-export type ChatMessage = { role: 'user' | 'assistant'; content: string }
+// images are data URLs (data:image/png;base64,...); only kept for the open chat, not saved to history.
+export type ChatMessage = { role: 'user' | 'assistant'; content: string; images?: string[] }
 
 export type ScriptResult = { stdout: string; stderr: string; code: number | null }
 
@@ -156,6 +157,7 @@ export type Api = {
   openSettings: () => void
   addTodo: (title: string) => Promise<string | null>
   deleteScript: (id: string) => Promise<SavedScript[]>
+  reorderScripts: (ids: string[]) => Promise<SavedScript[]>
   exportAll: () => Promise<string | null>
   importAll: () => Promise<string | null>
   getBackupSchedule: () => Promise<BackupSchedule>
@@ -164,7 +166,7 @@ export type Api = {
   savePreset: (draft: PresetDraft) => Promise<PresetSaveResult>
   deletePreset: (id: string) => Promise<Preset[]>
   runPreset: (id: string) => Promise<string | null>
-  chat: (prompt: string, sessionId: string | null) => Promise<ChatResult>
+  chat: (prompt: string, sessionId: string | null, images?: string[]) => Promise<ChatResult>
   listChats: () => Promise<SavedChat[]>
   listClips: () => Promise<ClipEntry[]>
   pasteClip: (text: string) => Promise<void>

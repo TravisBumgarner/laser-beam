@@ -1,3 +1,4 @@
+import { CircleCheck, Clipboard, LayoutGrid, type LucideIcon, Search, Settings, Sparkles, Terminal } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   type AppResult,
@@ -18,19 +19,21 @@ type Row = {
   label: string
   detail?: string
   icon?: string
+  glyph?: LucideIcon
   running?: boolean
   newWindow?: boolean
   run: (newWindow?: boolean) => void
   remove?: () => void
 }
 
+// glyph fills the icon slot so command rows line up with app rows.
 const COMMANDS = [
-  { label: 'Todo Today', prefix: '> td' },
-  { label: 'Ask Claude', prefix: '> ai' },
-  { label: 'Scripts', prefix: '> sc' },
-  { label: 'Clipboard History', prefix: '> cb' },
-  { label: 'Search Google', prefix: '> se' },
-  { label: 'Laser Beam Config', prefix: '> co' },
+  { label: 'Todo Today', prefix: '> td', glyph: CircleCheck },
+  { label: 'Ask Claude', prefix: '> ai', glyph: Sparkles },
+  { label: 'Scripts', prefix: '> sc', glyph: Terminal },
+  { label: 'Clipboard History', prefix: '> cb', glyph: Clipboard },
+  { label: 'Search Google', prefix: '> se', glyph: Search },
+  { label: 'Laser Beam Config', prefix: '> co', glyph: Settings },
 ]
 
 const parse = (query: string) => {
@@ -41,13 +44,13 @@ const parse = (query: string) => {
 }
 
 const MODES = [
-  { prefix: '> ai', label: 'Ask Claude' },
-  { prefix: '> td', label: 'Todo Today' },
-  { prefix: '> sc', label: 'Scripts' },
-  { prefix: '> pr', label: 'Presets' },
-  { prefix: '> cb', label: 'Clipboard History' },
-  { prefix: '> se', label: 'Search Google' },
-  { prefix: '> co', label: 'Config' },
+  { prefix: '> ai', label: 'Ask Claude', glyph: Sparkles },
+  { prefix: '> td', label: 'Todo Today', glyph: CircleCheck },
+  { prefix: '> sc', label: 'Scripts', glyph: Terminal },
+  { prefix: '> pr', label: 'Presets', glyph: LayoutGrid },
+  { prefix: '> cb', label: 'Clipboard History', glyph: Clipboard },
+  { prefix: '> se', label: 'Search Google', glyph: Search },
+  { prefix: '> co', label: 'Config', glyph: Settings },
 ]
 
 const App = () => {
@@ -178,6 +181,7 @@ const App = () => {
         ).map((m) => ({
           key: m.prefix,
           label: m.label,
+          glyph: m.glyph,
           detail: m.prefix,
           run: () => {
             setShowModes(false)
@@ -266,36 +270,34 @@ const App = () => {
                             ).map((c) => ({
                               key: c.prefix,
                               label: c.label,
-                              icon: apps.find((a) => a.name === c.label)?.icon,
+                              glyph: c.glyph,
                               detail: c.prefix,
                               run: () => setQuery(`${c.prefix} `),
                             }))
                           : []),
-                        ...apps
-                          .filter((a) => !COMMANDS.some((c) => c.label === a.name))
-                          .map((a) => ({
-                            key: a.path,
-                            label: a.name,
-                            icon: a.icon,
-                            running: a.running,
-                            newWindow: a.kind !== 'setting' && a.kind !== 'action',
-                            detail:
-                              a.kind === 'setting'
-                                ? 'System Settings'
-                                : a.kind === 'action'
-                                  ? 'System'
-                                  : a.kind === 'folder'
-                                    ? a.path.replace(/\/[^/]+$/, '') || '/'
-                                    : undefined,
-                            run: (newWindow?: boolean) => window.api.openApp(a.path, rest, newWindow),
-                            remove: a.boosted
-                              ? () =>
-                                  window.api
-                                    .clearPick(rest, a.path)
-                                    .then(() => window.api.searchApps(rest))
-                                    .then(setApps)
-                              : undefined,
-                          })),
+                        ...apps.map((a) => ({
+                          key: a.path,
+                          label: a.name,
+                          icon: a.icon,
+                          running: a.running,
+                          newWindow: a.kind !== 'setting' && a.kind !== 'action',
+                          detail:
+                            a.kind === 'setting'
+                              ? 'System Settings'
+                              : a.kind === 'action'
+                                ? 'System'
+                                : a.kind === 'folder'
+                                  ? a.path.replace(/\/[^/]+$/, '') || '/'
+                                  : undefined,
+                          run: (newWindow?: boolean) => window.api.openApp(a.path, rest, newWindow),
+                          remove: a.boosted
+                            ? () =>
+                                window.api
+                                  .clearPick(rest, a.path)
+                                  .then(() => window.api.searchApps(rest))
+                                  .then(setApps)
+                            : undefined,
+                        })),
                       ]
 
   const onSearchKeyDown = (e: React.KeyboardEvent) => {
@@ -366,6 +368,12 @@ const App = () => {
                   >
                     <span className="app-row">
                       {r.icon && <img className="app-icon" src={r.icon} alt="" />}
+                      {!r.icon && r.glyph && (
+                        <span className="app-icon glyph">
+                          {/* strokeWidth is on Lucide's 24-unit grid; 1.826 draws 1.75px lines at size 23. */}
+                          <r.glyph size={23} strokeWidth={1.826} />
+                        </span>
+                      )}
                       {r.label}
                       {r.running && <span className="badge">Open</span>}
                     </span>

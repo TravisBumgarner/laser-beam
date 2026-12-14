@@ -265,6 +265,31 @@ kbd {
   background: var(--accent-fill);
 }
 
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bubble .thumbs {
+  margin-bottom: 6px;
+}
+
+.thumbs img {
+  display: block;
+  max-height: 64px;
+  max-width: 120px;
+  border-radius: 6px;
+}
+
+.thumb {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: none;
+  cursor: pointer;
+}
+
 .bubble.assistant {
   align-self: flex-start;
   border: 1px solid var(--line);
@@ -331,6 +356,23 @@ body.window {
 .script-list .empty {
   padding: 10px;
   font-size: 13px;
+}
+
+.script-list li[draggable] {
+  cursor: grab;
+}
+
+.script-list li.dragging {
+  opacity: 0.4;
+}
+
+/* A cyan line showing where the dragged script will land. */
+.script-list li.drop-above {
+  box-shadow: 0 -2px 0 var(--cyan);
+}
+
+.script-list li.drop-below {
+  box-shadow: 0 2px 0 var(--cyan);
 }
 
 .script-item {
@@ -489,6 +531,46 @@ body.window {
 .app-icon {
   width: 28px;
   height: 28px;
+}
+
+.app-icon.glyph {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--bg-deep);
+}
+
+.app-icon.glyph svg {
+  display: block;
+  filter: drop-shadow(0 0 3.5px rgba(0, 0, 0, 0.3));
+}
+
+/* Soft laser-beam fill behind the icon. */
+.app-icon.glyph::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(55deg, var(--pink), var(--violet) 50%, var(--cyan));
+}
+
+/* Thin white border just inside the edge, drawn on top of the fill. */
+.app-icon.glyph::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1.5px #fff;
+  pointer-events: none;
 }
 
 .nav {

@@ -115,4 +115,14 @@ export const saveScript = ({ id, ...fields }: ScriptDraft): SaveResult => {
 
 export const replaceScripts = (scripts: SavedScript[]) => write(scripts)
 
+// Puts scripts in the order of the given ids; any id not listed keeps its place at the end.
+export const reorderScripts = (ids: string[]) => {
+  const scripts = listScripts()
+  const rank = (s: SavedScript) => {
+    const i = ids.indexOf(s.id)
+    return i === -1 ? ids.length : i
+  }
+  return write([...scripts].sort((a, b) => rank(a) - rank(b)))
+}
+
 export const deleteScript = (id: string) => write(listScripts().filter((s) => s.id !== id))

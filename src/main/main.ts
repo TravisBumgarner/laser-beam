@@ -12,7 +12,7 @@ import {
   type TerminalApp,
   validParams,
 } from '../shared/api'
-import { chat, deleteChat, listChats, recordChat } from './ai'
+import { chat, deleteChat, IMAGE_DATA_URL, listChats, recordChat } from './ai'
 import { openApp, searchApps, watchApps } from './apps'
 import { exportAll, getSchedule, importAll, setSchedule, startAutoBackup, validSchedule } from './backup'
 import { deleteClip, listClips, pasteClip, watchClipboard } from './clipboard'
@@ -30,7 +30,7 @@ import { log } from './log'
 import { initLaunchAtLogin, setLaunchAtLogin } from './loginItem'
 import { completeSetup, listPermissions, markSetupPending, requestPermission, setupNeeded } from './permissions'
 import { deletePreset, listPresets, runPreset, savePreset } from './presets'
-import { deleteScript, listScripts, runInTerminal, runScript, saveScript } from './scripts'
+import { deleteScript, listScripts, reorderScripts, runInTerminal, runScript, saveScript } from './scripts'
 import { getTheme, setTheme } from './theme'
 import { checkVersion, isFreshInstall, markNotesSeen, notesUnseen } from './version'
 
@@ -397,6 +397,10 @@ const registerIpc = () => {
     hideWin('ipc')
     return null
   })
+  ipcMain.handle('scripts:reorder', (_e, ids: unknown) => {
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) throw new Error('Invalid ids')
+    return reorderScripts(ids)
+  })
   ipcMain.handle('scripts:delete', (_e, id: unknown) => {
     if (typeof id !== 'string') throw new Error('Invalid id')
     return deleteScript(id)
@@ -424,13 +428,17 @@ const registerIpc = () => {
     return setSchedule(schedule)
   })
   ipcMain.handle('backup:import', (e) => withDialog(BrowserWindow.fromWebContents(e.sender), importAll))
-  ipcMain.handle('ai:chat', async (_e, prompt: unknown, sessionId: unknown) => {
-    if (typeof prompt !== 'string' || !prompt.trim()) return { ok: false, error: 'Empty prompt' }
+  ipcMain.handle('ai:chat', async (_e, prompt: unknown, sessionId: unknown, images: unknown) => {
+    if (typeof prompt !== 'string') return { ok: false, error: 'Empty prompt' }
     if (sessionId !== null && (typeof sessionId !== 'string' || !/^[\w-]+$/.test(sessionId))) {
       return { ok: false, error: 'Invalid session' }
     }
-    const result = await chat(prompt, sessionId)
-    if (result.ok) recordChat(sessionId, result.sessionId, prompt, result.text)
+    if (!Array.isArray(images) || !images.every((i) => typeof i === 'string' && IMAGE_DATA_URL.test(i))) {
+      return { ok: false, error: 'Invalid image' }
+    }
+    if (!prompt.trim() && images.length === 0) return { ok: false, error: 'Empty prompt' }
+    const result = await chat(prompt, sessionId, images)
+    if (result.ok) recordChat(sessionId, result.sessionId, prompt, result.text, images.length)
     return result
   })
   ipcMain.handle('ai:list', () => listChats())
