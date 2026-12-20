@@ -43,9 +43,24 @@ const scan = () => {
       continue
     }
     for (const entry of entries) {
-      if (!entry.name.endsWith('.app')) continue
       const full = path.join(root, entry.name)
-      found.set(full, { name: entry.name.slice(0, -4), path: full })
+      if (entry.name.endsWith('.app')) {
+        found.set(full, { name: entry.name.slice(0, -4), path: full })
+        continue
+      }
+      // Apps nested one folder down, e.g. /Applications/Adobe Lightroom Classic/Adobe Lightroom Classic.app
+      if (!entry.isDirectory()) continue
+      let nested: fs.Dirent[] = []
+      try {
+        nested = fs.readdirSync(full, { withFileTypes: true })
+      } catch {
+        continue
+      }
+      for (const sub of nested) {
+        if (!sub.name.endsWith('.app')) continue
+        const subFull = path.join(full, sub.name)
+        found.set(subFull, { name: sub.name.slice(0, -4), path: subFull })
+      }
     }
   }
   for (const full of EXTRA_APPS) {

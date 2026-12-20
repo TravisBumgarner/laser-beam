@@ -1,6 +1,10 @@
 // Newest first. Add an entry with every version bump; the app shows the current version's notes once after updating.
 export const RELEASE_NOTES: { version: string; notes: string[] }[] = [
   {
+    version: '0.5.2',
+    notes: ['Apps inside folders in Applications (like Adobe Lightroom Classic) now show up in search.'],
+  },
+  {
     version: '0.5.1',
     notes: ['Fixed "> ai" failing with "command not found: claude" when Claude Code is installed in ~/.local/bin.'],
   },
