@@ -1,6 +1,10 @@
 // Newest first. Add an entry with every version bump; the app shows the current version's notes once after updating.
 export const RELEASE_NOTES: { version: string; notes: string[] }[] = [
   {
+    version: '0.6.1',
+    notes: ['Apps inside folders in Applications (like Adobe Lightroom Classic) now show up in search.'],
+  },
+  {
     version: '0.6.0',
     notes: [
       'Paste images into "> ai" with ⌘V. Click a thumbnail to remove it before sending.',
