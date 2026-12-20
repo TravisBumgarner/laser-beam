@@ -12,7 +12,7 @@ import {
   type TerminalApp,
   validParams,
 } from '../shared/api'
-import { chat, deleteChat, listChats, recordChat } from './ai'
+import { chat, deleteChat, IMAGE_DATA_URL, listChats, recordChat } from './ai'
 import { openApp, searchApps, watchApps } from './apps'
 import { exportAll, getSchedule, importAll, setSchedule, startAutoBackup, validSchedule } from './backup'
 import { deleteClip, listClips, pasteClip, watchClipboard } from './clipboard'
@@ -30,7 +30,7 @@ import { log } from './log'
 import { initLaunchAtLogin, setLaunchAtLogin } from './loginItem'
 import { completeSetup, listPermissions, markSetupPending, requestPermission, setupNeeded } from './permissions'
 import { deletePreset, listPresets, runPreset, savePreset } from './presets'
-import { deleteScript, listScripts, runInTerminal, runScript, saveScript } from './scripts'
+import { deleteScript, listScripts, reorderScripts, runInTerminal, runScript, saveScript } from './scripts'
 import { getTheme, setTheme } from './theme'
 import { checkVersion, isFreshInstall, markNotesSeen, notesUnseen } from './version'
 
@@ -193,31 +193,49 @@ const openSettings = () => {
 const toggle = () => {
   log('hotkey:pressed', winState())
   if (!win) return
-  if (win.isVisible()) {
-    hideWin('toggle')
-  } else {
-    const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
-    win.webContents.send('window:reset')
-    anchor = {
-      x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
-      y: Math.round(workArea.y + workArea.height * 0.3),
-    }
-    win.setBounds({ ...anchor, width: WIDTH, height: 60 })
-    // After sleep the panel can get pinned to one desktop while still reporting "all Spaces"; re-setting
-    // it to the same value is a no-op, so turn it off and back on before every open.
-    win.setVisibleOnAllWorkspaces(false)
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
-    win.setAlwaysOnTop(true, 'pop-up-menu')
-    win.show()
-    win.setBounds({ ...anchor, width: WIDTH, height: 60 })
-    win.focus()
-    log('toggle:shown', { anchor, ...winState() })
-    // macOS may still be moving Spaces; see where the panel actually ended up a moment later.
-    setTimeout(() => {
-      const state = winState()
-      onScreen((actual) => log('toggle:shown+250ms', { ...state, windowServer: actual }))
-    }, 250)
+  if (win.isVisible()) hideWin('toggle')
+  else showWin()
+}
+
+// After sleep macOS sometimes leaves the panel off screen while Electron reports it visible and focused.
+// Nothing on the existing window clears that, so throw it away and open a fresh one.
+const recreateAndShow = () => {
+  const old = win
+  createWindow()
+  old?.destroy()
+  win?.once('ready-to-show', () => showWin(false))
+}
+
+const showWin = (canRecover = true) => {
+  if (!win) return
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint())
+  win.webContents.send('window:reset')
+  anchor = {
+    x: Math.round(workArea.x + (workArea.width - WIDTH) / 2),
+    y: Math.round(workArea.y + workArea.height * 0.3),
   }
+  win.setBounds({ ...anchor, width: WIDTH, height: 60 })
+  // After sleep the panel can get pinned to one desktop while still reporting "all Spaces"; re-setting
+  // it to the same value is a no-op, so turn it off and back on before every open.
+  win.setVisibleOnAllWorkspaces(false)
+  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  win.setAlwaysOnTop(true, 'pop-up-menu')
+  win.show()
+  win.setBounds({ ...anchor, width: WIDTH, height: 60 })
+  win.focus()
+  log('toggle:shown', { anchor, ...winState() })
+  // macOS may still be moving Spaces; see where the panel actually ended up a moment later.
+  setTimeout(() => {
+    const state = winState()
+    onScreen((actual) => {
+      log('toggle:shown+250ms', { ...state, windowServer: actual })
+      const offScreen = (actual as { onscreen?: boolean } | null)?.onscreen === false
+      if (offScreen && canRecover && win?.isVisible()) {
+        log('recover:recreate')
+        recreateAndShow()
+      }
+    })
+  }, 250)
 }
 
 const TODO_TODAY_URL = 'https://travisbumgarner.dev/marketing/todo'
@@ -379,6 +397,10 @@ const registerIpc = () => {
     hideWin('ipc')
     return null
   })
+  ipcMain.handle('scripts:reorder', (_e, ids: unknown) => {
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) throw new Error('Invalid ids')
+    return reorderScripts(ids)
+  })
   ipcMain.handle('scripts:delete', (_e, id: unknown) => {
     if (typeof id !== 'string') throw new Error('Invalid id')
     return deleteScript(id)
@@ -406,13 +428,17 @@ const registerIpc = () => {
     return setSchedule(schedule)
   })
   ipcMain.handle('backup:import', (e) => withDialog(BrowserWindow.fromWebContents(e.sender), importAll))
-  ipcMain.handle('ai:chat', async (_e, prompt: unknown, sessionId: unknown) => {
-    if (typeof prompt !== 'string' || !prompt.trim()) return { ok: false, error: 'Empty prompt' }
+  ipcMain.handle('ai:chat', async (_e, prompt: unknown, sessionId: unknown, images: unknown) => {
+    if (typeof prompt !== 'string') return { ok: false, error: 'Empty prompt' }
     if (sessionId !== null && (typeof sessionId !== 'string' || !/^[\w-]+$/.test(sessionId))) {
       return { ok: false, error: 'Invalid session' }
     }
-    const result = await chat(prompt, sessionId)
-    if (result.ok) recordChat(sessionId, result.sessionId, prompt, result.text)
+    if (!Array.isArray(images) || !images.every((i) => typeof i === 'string' && IMAGE_DATA_URL.test(i))) {
+      return { ok: false, error: 'Invalid image' }
+    }
+    if (!prompt.trim() && images.length === 0) return { ok: false, error: 'Empty prompt' }
+    const result = await chat(prompt, sessionId, images)
+    if (result.ok) recordChat(sessionId, result.sessionId, prompt, result.text, images.length)
     return result
   })
   ipcMain.handle('ai:list', () => listChats())
